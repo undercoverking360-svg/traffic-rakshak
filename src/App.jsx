@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Menu, X, Sun, Moon, Map, Shield, Heart, MessageCircle, Home, PlayCircle,
-  BrainCircuit, BookOpen, Bell, Cloud, Car, Landmark, Users, Lock, Download,
+  BrainCircuit, BookOpen, Bell, Cloud, Car, Landmark, Users, Download,
   Check, Sparkles, Search, AlertTriangle, ChevronRight, Award, CheckCircle2,
   Bookmark, Trash2
 } from 'lucide-react';
@@ -12,9 +12,8 @@ import {
 } from './data/seedData.js';
 import { getAllOfflineAssets, saveOfflineAsset, removeOfflineAsset } from './lib/offlineVault.js';
 import {
-  isSupabaseConfigured, fetchRemoteTable, insertRemoteRow, deleteRemoteRow,
-  mapVideoFromDB, mapVideoToDB, mapPdfFromDB, mapPdfToDB,
-  mapNoticeFromDB, mapNoticeToDB, mapMapFromDB, mapMapToDB,
+  isSupabaseConfigured, fetchRemoteTable, insertRemoteRow,
+  mapVideoFromDB, mapPdfFromDB, mapNoticeFromDB, mapMapFromDB,
   mapPostFromDB, mapChatFromDB
 } from './lib/supabase.js';
 import ScreenGuard from './components/ScreenGuard.jsx';
@@ -28,7 +27,6 @@ import DigiCloudModal from './components/DigiCloudModal.jsx';
 import VehicleCheckModal from './components/VehicleCheckModal.jsx';
 import ChatCommunityModal from './components/ChatCommunityModal.jsx';
 import OfflineMapsModal from './components/OfflineMapsModal.jsx';
-import AdminPanelModal from './components/AdminPanelModal.jsx';
 import LinksModal from './components/LinksModal.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import SplashScreen from './components/SplashScreen.jsx';
@@ -751,16 +749,10 @@ export default function App() {
                 })}
               </div>
 
-              <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <button
-                  onClick={() => { setDrawerOpen(false); setModal('admin'); }}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-amber-400 font-bold text-xs hover:opacity-90"
-                >
-                  <Lock className="w-4 h-4" /> Admin Panel Login
-                </button>
+              <div className="p-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold text-xs hover:opacity-90"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold text-xs hover:opacity-90"
                 >
                   Logout / Switch Account
                 </button>
@@ -909,64 +901,6 @@ export default function App() {
             }}
             onLikePost={(id) => setCommunityPosts((prev) => prev.map((p) => p.id === id ? { ...p, likes: p.likes + 1 } : p))}
             onClose={() => setModal(null)}
-          />
-        )}
-        {modal === 'admin' && (
-          <AdminPanelModal
-            videos={videos}
-            pdfBooks={pdfBooks}
-            notices={notices}
-            statesMaps={statesMaps}
-            communityPosts={communityPosts}
-            onAddVideo={async (v) => {
-              setVideos((prev) => [v, ...prev]);
-              if (isSupabaseConfigured) {
-                const { data, error } = await insertRemoteRow('videos', mapVideoToDB(v));
-                if (data) setVideos((prev) => prev.map((x) => x.id === v.id ? mapVideoFromDB(data) : x));
-                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
-              }
-            }}
-            onDeleteVideo={async (id) => {
-              setVideos((prev) => prev.filter((x) => x.id !== id));
-              if (isSupabaseConfigured) await deleteRemoteRow('videos', id);
-            }}
-            onAddPdf={async (b) => {
-              setPdfBooks((prev) => [b, ...prev]);
-              if (isSupabaseConfigured) {
-                const { data, error } = await insertRemoteRow('pdf_books', mapPdfToDB(b));
-                if (data) setPdfBooks((prev) => prev.map((x) => x.id === b.id ? mapPdfFromDB(data) : x));
-                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
-              }
-            }}
-            onDeletePdf={async (id) => {
-              setPdfBooks((prev) => prev.filter((x) => x.id !== id));
-              if (isSupabaseConfigured) await deleteRemoteRow('pdf_books', id);
-            }}
-            onAddNotice={async (n) => {
-              setNotices((prev) => [n, ...prev]);
-              if (isSupabaseConfigured) {
-                const { data, error } = await insertRemoteRow('notices', mapNoticeToDB(n));
-                if (data) setNotices((prev) => prev.map((x) => x.id === n.id ? mapNoticeFromDB(data) : x));
-                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
-              }
-            }}
-            onDeleteNotice={async (id) => {
-              setNotices((prev) => prev.filter((x) => x.id !== id));
-              if (isSupabaseConfigured) await deleteRemoteRow('notices', id);
-            }}
-            onAddMap={async (m) => {
-              setStatesMaps((prev) => [...prev, m]);
-              if (isSupabaseConfigured) {
-                const { error } = await insertRemoteRow('offline_maps', mapMapToDB(m));
-                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
-              }
-            }}
-            onDeletePost={async (id) => {
-              setCommunityPosts((prev) => prev.filter((x) => x.id !== id));
-              if (isSupabaseConfigured) await deleteRemoteRow('community_posts', id);
-            }}
-            onClose={() => setModal(null)}
-            onNotify={notify}
           />
         )}
 
