@@ -58,3 +58,10 @@ jobs:
           name: traffic-rakshak-debug-apk
           path: traffic-rakshak-debug.apk
           retention-days: 30
+
+      - name: Publish Direct APK GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes || true
+          gh release create latest traffic-rakshak-debug.apk --title "Traffic Rakshak Latest APK" --notes "Latest Traffic Rakshak Public User APK (B&W Logo, Splash + Awareness Tone, Live Supabase Sync, FLAG_SECURE, No Admin Panel)"
