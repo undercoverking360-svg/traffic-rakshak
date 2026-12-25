@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
-import { Shield, Mail, Lock, User, Phone, MapPin, Building2, Home, Hash, ArrowRight, Sparkles, Eye, EyeOff } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Shield, Mail, Lock, User, Phone, MapPin, Building2, Home, Hash, ArrowRight, Sparkles, Eye, EyeOff, Camera } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
+import { resizeAvatarFile } from '../lib/imageUtils.js';
 
 export default function AuthPage({ onAuthSuccess, onSkip }) {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [customAvatar, setCustomAvatar] = useState('');
+  const avatarInputRef = useRef(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -18,6 +21,17 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
     city: '',
     pincode: '',
   });
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeAvatarFile(file, 256);
+      setCustomAvatar(dataUrl);
+    } catch {
+      setError('Could not read profile photo.');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -56,7 +70,7 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
           district: form.district.trim() || 'Mirzapur',
           city: form.city.trim() || form.district.trim() || 'City',
           pincode: form.pincode.trim() || '231001',
-          avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(form.name.trim())}`,
+          avatar: customAvatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(form.name.trim())}`,
         });
       } else {
         if (!form.email.trim() || !form.password) {
@@ -154,6 +168,30 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
         <form onSubmit={handleSubmit} className="px-6 pb-6 space-y-3">
           {mode === 'signup' && (
             <>
+              <div className="flex items-center justify-center gap-3 pb-1">
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="relative group w-16 h-16 rounded-full bg-white/15 border-2 border-cyan-300/70 overflow-hidden flex items-center justify-center"
+                >
+                  {customAvatar ? (
+                    <img src={customAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <Camera className="w-6 h-6 text-cyan-200" />
+                  )}
+                </button>
+                <div className="text-left">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="text-xs font-bold text-cyan-200 hover:underline block"
+                  >
+                    {customAvatar ? 'Change Profile Photo' : '+ Add Profile Photo'}
+                  </button>
+                  <span className="text-[10px] text-blue-200/70">Optional (Gallery / Camera)</span>
+                </div>
+                <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+              </div>
               <div className="relative">
                 <User className="w-4 h-4 text-cyan-300 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
