@@ -1,0 +1,19 @@
+{
+  "name": "Traffic Rakshak - Road Safety & Yatayat Guide",
+  "short_name": "TrafficRakshak",
+  "description": "India's educational road safety app with videos, revision quizzes, book-mode PDFs, offline state maps, yatayat symbols, DigiCloud vault, and community.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#1d4ed8",
+  "categories": ["education", "navigation", "utilities"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
