@@ -153,6 +153,7 @@ export function mapMapFromDB(r) {
     stateCode: r.state_code,
     name: r.state_name,
     sizeMB: r.pack_size_mb || 25,
+    mapPackUrl: r.map_pack_url || '',
     highways: Array.isArray(r.highways) ? r.highways : [],
     cities: Array.isArray(r.cities) ? r.cities : [],
   };
@@ -163,6 +164,7 @@ export function mapMapToDB(m) {
     state_code: m.stateCode,
     state_name: m.name,
     pack_size_mb: m.sizeMB || 25,
+    map_pack_url: m.mapPackUrl || null,
     highways: m.highways || [],
     cities: m.cities || [],
   };

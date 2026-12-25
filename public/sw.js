@@ -1,4 +1,5 @@
-const CACHE_NAME = 'traffic-rakshak-v1';
+const CACHE_NAME = 'traffic-rakshak-v2';
+const MAP_CACHE = 'traffic-rakshak-maps';
 const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -11,7 +12,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== MAP_CACHE).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -20,6 +21,23 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+
+  // Serve cached OSM map tiles first when offline
+  if (request.url.includes('tile.openstreetmap.org')) {
+    event.respondWith(
+      caches.open(MAP_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          if (cached) return cached;
+          return fetch(request).then((resp) => {
+            if (resp && resp.status === 200) cache.put(request, resp.clone());
+            return resp;
+          });
+        })
+      )
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
