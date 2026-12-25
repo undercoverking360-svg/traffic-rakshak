@@ -11,6 +11,12 @@ import {
   INITIAL_CHAT_MESSAGES
 } from './data/seedData.js';
 import { getAllOfflineAssets, saveOfflineAsset, removeOfflineAsset } from './lib/offlineVault.js';
+import {
+  isSupabaseConfigured, fetchRemoteTable, insertRemoteRow, deleteRemoteRow,
+  mapVideoFromDB, mapVideoToDB, mapPdfFromDB, mapPdfToDB,
+  mapNoticeFromDB, mapNoticeToDB, mapMapFromDB, mapMapToDB,
+  mapPostFromDB, mapChatFromDB
+} from './lib/supabase.js';
 import ScreenGuard from './components/ScreenGuard.jsx';
 import SymbolSvg from './components/SymbolSvg.jsx';
 import AnimatedCaseStudy from './components/AnimatedCaseStudy.jsx';
@@ -85,6 +91,30 @@ export default function App() {
 
   useEffect(() => {
     getAllOfflineAssets().then((assets) => setOfflineIds(assets.map((a) => a.id))).catch(() => {});
+  }, []);
+
+  // Live Supabase Sync on App Load
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    (async () => {
+      const [vids, pdfs, nots, maps, posts, chats] = await Promise.all([
+        fetchRemoteTable('videos', 'created_at', false),
+        fetchRemoteTable('pdf_books', 'created_at', false),
+        fetchRemoteTable('notices', 'published_date', false),
+        fetchRemoteTable('offline_maps', 'state_name', true),
+        fetchRemoteTable('community_posts', 'created_at', false),
+        fetchRemoteTable('chat_messages', 'created_at', true),
+      ]);
+      if (!active) return;
+      if (Array.isArray(vids) && vids.length > 0) setVideos(vids.map(mapVideoFromDB));
+      if (Array.isArray(pdfs) && pdfs.length > 0) setPdfBooks(pdfs.map(mapPdfFromDB));
+      if (Array.isArray(nots) && nots.length > 0) setNotices(nots.map(mapNoticeFromDB));
+      if (Array.isArray(maps) && maps.length > 0) setStatesMaps(maps.map(mapMapFromDB));
+      if (Array.isArray(posts) && posts.length > 0) setCommunityPosts(posts.map(mapPostFromDB));
+      if (Array.isArray(chats) && chats.length > 0) setChatMessages(chats.map(mapChatFromDB));
+    })();
+    return () => { active = false; };
   }, []);
 
   const notify = (msg) => {
@@ -833,9 +863,16 @@ export default function App() {
             initialTab={modal === 'opinion' ? 'opinion' : 'chat'}
             chatMessages={chatMessages}
             communityPosts={communityPosts}
-            onSendChat={(text) => setChatMessages((prev) => [...prev, { id: `m-${Date.now()}`, sender: profile.name, text, time: 'Just now', isBot: false }])}
-            onPublishPost={({ message, link, image }) => {
-              setCommunityPosts((prev) => [{
+            onSendChat={async (text) => {
+              const localMsg = { id: `m-${Date.now()}`, sender: profile.name, text, time: 'Just now', isBot: false };
+              setChatMessages((prev) => [...prev, localMsg]);
+              if (isSupabaseConfigured) {
+                const { data } = await insertRemoteRow('chat_messages', { sender_name: profile.name, message: text, is_bot: false });
+                if (data) setChatMessages((prev) => prev.map((m) => m.id === localMsg.id ? mapChatFromDB(data) : m));
+              }
+            }}
+            onPublishPost={async ({ message, link, image }) => {
+              const localPost = {
                 id: `post-${Date.now()}`,
                 author: profile.name,
                 avatar: profile.avatar,
@@ -845,7 +882,20 @@ export default function App() {
                 image,
                 likes: 1,
                 time: 'Just now',
-              }, ...prev]);
+              };
+              setCommunityPosts((prev) => [localPost, ...prev]);
+              if (isSupabaseConfigured) {
+                const { data, error } = await insertRemoteRow('community_posts', {
+                  author_name: profile.name,
+                  author_avatar: profile.avatar,
+                  location: `${profile.district}, ${profile.state}`,
+                  message,
+                  link_url: link || null,
+                  image_url: image || null,
+                });
+                if (data) setCommunityPosts((prev) => prev.map((p) => p.id === localPost.id ? mapPostFromDB(data) : p));
+                if (error) console.warn('[Supabase] Post saved locally (login required for cloud RLS):', error.message);
+              }
               notify('Opinion published to Traffic Rakshak Family!');
             }}
             onLikePost={(id) => setCommunityPosts((prev) => prev.map((p) => p.id === id ? { ...p, likes: p.likes + 1 } : p))}
@@ -859,14 +909,53 @@ export default function App() {
             notices={notices}
             statesMaps={statesMaps}
             communityPosts={communityPosts}
-            onAddVideo={(v) => setVideos((prev) => [v, ...prev])}
-            onDeleteVideo={(id) => setVideos((prev) => prev.filter((x) => x.id !== id))}
-            onAddPdf={(b) => setPdfBooks((prev) => [b, ...prev])}
-            onDeletePdf={(id) => setPdfBooks((prev) => prev.filter((x) => x.id !== id))}
-            onAddNotice={(n) => setNotices((prev) => [n, ...prev])}
-            onDeleteNotice={(id) => setNotices((prev) => prev.filter((x) => x.id !== id))}
-            onAddMap={(m) => setStatesMaps((prev) => [...prev, m])}
-            onDeletePost={(id) => setCommunityPosts((prev) => prev.filter((x) => x.id !== id))}
+            onAddVideo={async (v) => {
+              setVideos((prev) => [v, ...prev]);
+              if (isSupabaseConfigured) {
+                const { data, error } = await insertRemoteRow('videos', mapVideoToDB(v));
+                if (data) setVideos((prev) => prev.map((x) => x.id === v.id ? mapVideoFromDB(data) : x));
+                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
+              }
+            }}
+            onDeleteVideo={async (id) => {
+              setVideos((prev) => prev.filter((x) => x.id !== id));
+              if (isSupabaseConfigured) await deleteRemoteRow('videos', id);
+            }}
+            onAddPdf={async (b) => {
+              setPdfBooks((prev) => [b, ...prev]);
+              if (isSupabaseConfigured) {
+                const { data, error } = await insertRemoteRow('pdf_books', mapPdfToDB(b));
+                if (data) setPdfBooks((prev) => prev.map((x) => x.id === b.id ? mapPdfFromDB(data) : x));
+                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
+              }
+            }}
+            onDeletePdf={async (id) => {
+              setPdfBooks((prev) => prev.filter((x) => x.id !== id));
+              if (isSupabaseConfigured) await deleteRemoteRow('pdf_books', id);
+            }}
+            onAddNotice={async (n) => {
+              setNotices((prev) => [n, ...prev]);
+              if (isSupabaseConfigured) {
+                const { data, error } = await insertRemoteRow('notices', mapNoticeToDB(n));
+                if (data) setNotices((prev) => prev.map((x) => x.id === n.id ? mapNoticeFromDB(data) : x));
+                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
+              }
+            }}
+            onDeleteNotice={async (id) => {
+              setNotices((prev) => prev.filter((x) => x.id !== id));
+              if (isSupabaseConfigured) await deleteRemoteRow('notices', id);
+            }}
+            onAddMap={async (m) => {
+              setStatesMaps((prev) => [...prev, m]);
+              if (isSupabaseConfigured) {
+                const { error } = await insertRemoteRow('offline_maps', mapMapToDB(m));
+                if (error) notify(`Saved locally (Cloud RLS: ${error.message})`);
+              }
+            }}
+            onDeletePost={async (id) => {
+              setCommunityPosts((prev) => prev.filter((x) => x.id !== id));
+              if (isSupabaseConfigured) await deleteRemoteRow('community_posts', id);
+            }}
             onClose={() => setModal(null)}
             onNotify={notify}
           />
