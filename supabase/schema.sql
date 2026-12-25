@@ -256,3 +256,18 @@ create policy "Owner or admin delete chats" on public.chat_messages for delete u
 -- Favorites: strict owner access
 create policy "Owner read favorites" on public.favorites for select using (auth.uid() = user_id);
 create policy "Owner manage favorites" on public.favorites for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- =============================================================================
+-- EXPLICIT DATA API GRANTS (Required on new Supabase projects)
+-- RLS policies above still enforce row-level security.
+-- =============================================================================
+grant usage on schema public to anon, authenticated;
+
+-- Public read access for educational content
+grant select on public.videos, public.pdf_books, public.notices, public.traffic_symbols, public.offline_maps, public.community_posts, public.chat_messages to anon, authenticated;
+
+-- Authenticated write access (enforced by RLS)
+grant select, update on public.profiles to authenticated;
+grant insert, update, delete on public.videos, public.pdf_books, public.notices, public.traffic_symbols, public.offline_maps to authenticated;
+grant insert, delete on public.community_posts, public.chat_messages to authenticated;
+grant select, insert, update, delete on public.favorites to authenticated;
