@@ -31,6 +31,8 @@ import OfflineMapsModal from './components/OfflineMapsModal.jsx';
 import AdminPanelModal from './components/AdminPanelModal.jsx';
 import LinksModal from './components/LinksModal.jsx';
 import AuthPage from './components/AuthPage.jsx';
+import SplashScreen from './components/SplashScreen.jsx';
+import PermissionsModal from './components/PermissionsModal.jsx';
 
 const loadLS = (key, fallback) => {
   try {
@@ -43,6 +45,7 @@ const loadLS = (key, fallback) => {
 
 export default function App() {
   const [dark, setDark] = useState(() => loadLS('tr_dark', true));
+  const [showSplash, setShowSplash] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(() => loadLS('tr_auth', false));
   const [activeTab, setActiveTab] = useState('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -195,6 +198,10 @@ export default function App() {
     setDrawerOpen(false);
     setModal(null);
   };
+
+  if (showSplash) {
+    return <SplashScreen onFinish={() => setShowSplash(false)} />;
+  }
 
   if (!isAuthenticated) {
     return (
@@ -728,6 +735,7 @@ export default function App() {
                   { label: 'Traffic Important Links', icon: Landmark, color: 'text-indigo-500', action: () => setModal('links') },
                   { label: 'Share Your Opinion', icon: Users, color: 'text-blue-500', action: () => setModal('opinion') },
                   { label: `Offline Vault (${offlineIds.length})`, icon: Download, color: 'text-teal-500', action: () => setModal('vault') },
+                  { label: 'App Permissions', icon: Shield, color: 'text-zinc-500 dark:text-zinc-300', action: () => setModal('permissions') },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
@@ -857,6 +865,7 @@ export default function App() {
         {modal === 'vehicle' && <VehicleCheckModal onClose={() => setModal(null)} />}
         {modal === 'maps' && <OfflineMapsModal states={statesMaps} onClose={() => setModal(null)} onNotify={notify} />}
         {modal === 'links' && <LinksModal onClose={() => setModal(null)} />}
+        {modal === 'permissions' && <PermissionsModal onClose={() => setModal(null)} onNotify={notify} />}
         {(modal === 'chat' || modal === 'opinion') && (
           <ChatCommunityModal
             userProfile={profile}

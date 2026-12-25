@@ -33,7 +33,21 @@ public class MainActivity extends BridgeActivity {
 }
 ```
 
-## 3. Build APK
+## 3. Required Android Permissions (`AndroidManifest.xml`)
+Add these inside `<manifest>` in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.CAMERA" />
+<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+<uses-permission android:name="android.permission.VIBRATE" />
+```
+
+## 4. Build APK
 ```bash
 npx cap open android
 ```

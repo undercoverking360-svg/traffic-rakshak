@@ -115,3 +115,12 @@
 .animate-wave-fast {
   animation: waveSlide 7s linear infinite;
 }
+
+@keyframes splashProgress {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
