@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import {
   DEFAULT_USER_PROFILE, INITIAL_VIDEOS, INITIAL_PDF_BOOKS, INITIAL_NOTICES,
-  INITIAL_SYMBOLS, QUIZ_QUESTIONS, INDIAN_STATES_MAPS, INITIAL_COMMUNITY_POSTS,
+  INITIAL_SYMBOLS, QUIZ_TOPICS, INDIAN_STATES_MAPS, INITIAL_COMMUNITY_POSTS,
   INITIAL_CHAT_MESSAGES
 } from './data/seedData.js';
 import { getAllOfflineAssets, saveOfflineAsset, removeOfflineAsset } from './lib/offlineVault.js';
@@ -59,18 +59,23 @@ export default function App() {
   const [chatMessages, setChatMessages] = useState(() => loadLS('tr_chats', INITIAL_CHAT_MESSAGES));
   const [favVideos, setFavVideos] = useState(() => loadLS('tr_fav_vids', ['vid-1']));
   const [favPdfs, setFavPdfs] = useState(() => loadLS('tr_fav_pdfs', ['pdf-1']));
-  const [offlineIds, setOfflineIds] = useState([]);
+  const [offlineAssets, setOfflineAssets] = useState([]);
+  const [downloadingId, setDownloadingId] = useState('');
 
-  // Filters & Quiz State
+  // Filters & Topic Quiz State
   const [searchQuery, setSearchQuery] = useState('');
   const [videoCat, setVideoCat] = useState('All');
   const videoCatBarRef = useRef(null);
   const [symbolCat, setSymbolCat] = useState('All');
   const [selectedSymbol, setSelectedSymbol] = useState(null);
+  const [activeTopicIdx, setActiveTopicIdx] = useState(0);
+  const [completedTopics, setCompletedTopics] = useState(() => loadLS('tr_completed_topics', []));
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizPicked, setQuizPicked] = useState(null);
   const [quizScore, setQuizScore] = useState(0);
   const [quizDone, setQuizDone] = useState(false);
+
+  const offlineIds = offlineAssets.map((a) => a.id);
 
   // Modals
   const [playingVideo, setPlayingVideo] = useState(null);
@@ -91,9 +96,10 @@ export default function App() {
   useEffect(() => { localStorage.setItem('tr_chats', JSON.stringify(chatMessages)); }, [chatMessages]);
   useEffect(() => { localStorage.setItem('tr_fav_vids', JSON.stringify(favVideos)); }, [favVideos]);
   useEffect(() => { localStorage.setItem('tr_fav_pdfs', JSON.stringify(favPdfs)); }, [favPdfs]);
+  useEffect(() => { localStorage.setItem('tr_completed_topics', JSON.stringify(completedTopics)); }, [completedTopics]);
 
   useEffect(() => {
-    getAllOfflineAssets().then((assets) => setOfflineIds(assets.map((a) => a.id))).catch(() => {});
+    getAllOfflineAssets().then(setOfflineAssets).catch(() => {});
   }, []);
 
   // Live Supabase Sync on App Load
@@ -139,24 +145,78 @@ export default function App() {
     const exists = offlineIds.includes(item.id);
     if (exists) {
       await removeOfflineAsset(item.id);
-      setOfflineIds((prev) => prev.filter((id) => id !== item.id));
+      setOfflineAssets((prev) => prev.filter((a) => a.id !== item.id));
       notify('Removed from in-app Offline Vault.');
       return;
     }
-    await saveOfflineAsset({ id: item.id, type, title: item.title || item.nameEn, data: item });
-    setOfflineIds((prev) => [...prev, item.id]);
-    notify('Saved offline strictly inside Traffic Rakshak app! 🔒');
+
+    setDownloadingId(item.id);
+    notify(`Downloading "${item.title || item.nameEn}" into app...`);
+    try {
+      let blob = null;
+      let sizeBytes = 0;
+      const sourceUrl = type === 'video' ? item.url : type === 'pdf' ? item.pdfUrl : '';
+
+      const isYouTube = sourceUrl?.includes('youtube.com') || sourceUrl?.includes('youtu.be');
+      if (sourceUrl && !isYouTube) {
+        try {
+          const res = await fetch(sourceUrl);
+          if (res.ok) {
+            blob = await res.blob();
+            sizeBytes = blob.size;
+          }
+        } catch {
+          // CORS or network fallback
+        }
+      }
+
+      if (!blob && type === 'pdf' && Array.isArray(item.pages) && item.pages.length > 0) {
+        const textContent = item.pages
+          .map((p, i) => `Page ${i + 1}: ${p.chapter} - ${p.title}\n${p.hindi || ''}\n\n${p.content}\n\nTip: ${p.tip || ''}`)
+          .join('\n\n---\n\n');
+        blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+        sizeBytes = blob.size;
+      }
+
+      const asset = {
+        id: item.id,
+        type,
+        title: item.title || item.nameEn,
+        sizeBytes,
+        blob,
+        data: item,
+      };
+      await saveOfflineAsset(asset);
+      setOfflineAssets((prev) => [asset, ...prev.filter((a) => a.id !== item.id)]);
+      const mbLabel = sizeBytes > 0 ? ` (${(sizeBytes / (1024 * 1024)).toFixed(2)} MB)` : '';
+      notify(`Downloaded & locked in App Vault${mbLabel}! 🔒`);
+    } finally {
+      setDownloadingId('');
+    }
+  };
+
+  const currentTopic = QUIZ_TOPICS[activeTopicIdx] || QUIZ_TOPICS[0];
+  const currentTopicQuestions = currentTopic.questions;
+
+  const selectTopic = (idx) => {
+    setActiveTopicIdx(idx);
+    setQuizIndex(0);
+    setQuizPicked(null);
+    setQuizScore(0);
+    setQuizDone(false);
   };
 
   const handleQuizAnswer = (idx) => {
     if (quizPicked !== null) return;
     setQuizPicked(idx);
-    if (idx === QUIZ_QUESTIONS[quizIndex].answer) setQuizScore((s) => s + 1);
+    if (idx === currentTopicQuestions[quizIndex].answer) setQuizScore((s) => s + 1);
   };
 
   const nextQuestion = () => {
-    if (quizIndex + 1 >= QUIZ_QUESTIONS.length) setQuizDone(true);
-    else {
+    if (quizIndex + 1 >= currentTopicQuestions.length) {
+      setQuizDone(true);
+      setCompletedTopics((prev) => (prev.includes(currentTopic.id) ? prev : [...prev, currentTopic.id]));
+    } else {
       setQuizIndex((i) => i + 1);
       setQuizPicked(null);
     }
@@ -380,7 +440,7 @@ export default function App() {
                   { label: 'Offline Maps', desc: `${statesMaps.length} States Ready`, icon: Map, color: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400', action: () => setModal('maps') },
                   { label: 'Vehicle Verify', desc: 'RTO & Challan Info', icon: Car, color: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400', action: () => setModal('vehicle') },
                   { label: 'DigiCloud Vault', desc: 'JSON Backup Ready', icon: Cloud, color: 'bg-blue-500/15 text-blue-600 dark:text-blue-400', action: () => setModal('digicloud') },
-                  { label: 'DL Mock Quiz', desc: `${QUIZ_QUESTIONS.length} Key Questions`, icon: Award, color: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', action: () => setActiveTab('revision') },
+                  { label: 'DL Mock Quiz', desc: `${QUIZ_TOPICS.length} Topics • Chapters`, icon: Award, color: 'bg-amber-500/15 text-amber-600 dark:text-amber-400', action: () => setActiveTab('revision') },
                 ].map((card) => {
                   const Icon = card.icon;
                   return (
@@ -535,9 +595,9 @@ export default function App() {
                           <button onClick={() => toggleFavVideo(vid.id)} className={`flex items-center gap-1 text-xs font-semibold ${isFav ? 'text-pink-600' : 'text-slate-500'}`}>
                             <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} /> {isFav ? 'Saved' : 'Fav'}
                           </button>
-                          <button onClick={() => handleSaveOffline(vid, 'video')} className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${isOff ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'}`}>
+                          <button disabled={downloadingId === vid.id} onClick={() => handleSaveOffline(vid, 'video')} className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${isOff ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white disabled:opacity-60'}`}>
                             {isOff ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
-                            {isOff ? 'Offline' : 'Save'}
+                            {downloadingId === vid.id ? '...' : isOff ? 'Downloaded' : 'Download'}
                           </button>
                         </div>
                       </div>
@@ -548,43 +608,102 @@ export default function App() {
             </div>
           )}
 
-          {/* REVISION SECTION */}
+          {/* REVISION SECTION (Topic / Chapter-wise Quiz with Green Completion) */}
           {activeTab === 'revision' && (
-            <div className="max-w-2xl mx-auto space-y-5 animate-fade-in">
+            <div className="max-w-3xl mx-auto space-y-5 animate-fade-in">
               <div className="text-center">
                 <h2 className="text-2xl font-black">Interactive DL Revision Quiz</h2>
-                <p className="text-xs text-slate-500 mt-1">Bilingual practice test for Learner & Permanent Driving Licence</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Topic-wise Bilingual Mock Test • Completed chapters turn green ({completedTopics.length}/{QUIZ_TOPICS.length} done)
+                </p>
               </div>
+
+              {/* Topic / Chapter Cards Grid */}
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {QUIZ_TOPICS.map((topic, idx) => {
+                  const isCompleted = completedTopics.includes(topic.id);
+                  const isActive = idx === activeTopicIdx;
+                  return (
+                    <button
+                      key={topic.id}
+                      onClick={() => selectTopic(idx)}
+                      className={`p-3.5 rounded-2xl border text-left transition flex items-center justify-between gap-2 ${
+                        isCompleted
+                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-100'
+                          : isActive
+                          ? 'bg-blue-600/10 border-blue-600 text-slate-900 dark:text-white'
+                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-blue-500'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            isCompleted ? 'bg-emerald-600 text-white' : isActive ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}>
+                            {topic.chapter}
+                          </span>
+                          <span className="text-[10px] font-semibold text-slate-500">{topic.questions.length} Qs</span>
+                        </div>
+                        <p className="font-extrabold text-sm mt-1 truncate">{topic.title}</p>
+                        <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 truncate">{topic.titleHi}</p>
+                      </div>
+                      {isCompleted && <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+
               {quizDone ? (
-                <div className="p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-4">
-                  <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center">
+                <div className="p-7 rounded-3xl bg-white dark:bg-slate-900 border-2 border-emerald-500 text-center space-y-4">
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center">
                     <Award className="w-9 h-9" />
                   </div>
-                  <h3 className="text-2xl font-black">Score: {quizScore} / {QUIZ_QUESTIONS.length}</h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">
-                    {quizScore >= 5 ? 'Excellent! You are ready to ace the Sarathi RTO test!' : 'Good effort! Revise the PDF handbook and try again.'}
-                  </p>
-                  <button onClick={resetQuiz} className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
-                    Restart Quiz
-                  </button>
+                  <div>
+                    <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-black">
+                      ✓ {currentTopic.chapter} Completed!
+                    </span>
+                    <h3 className="text-2xl font-black mt-2">{currentTopic.title}</h3>
+                    <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                      Score: {quizScore} / {currentTopicQuestions.length}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                    <button onClick={resetQuiz} className="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-sm">
+                      Retry Chapter
+                    </button>
+                    {activeTopicIdx + 1 < QUIZ_TOPICS.length && (
+                      <button
+                        onClick={() => selectTopic(activeTopicIdx + 1)}
+                        className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center gap-1.5"
+                      >
+                        Next Topic: {QUIZ_TOPICS[activeTopicIdx + 1].chapter} <ChevronRight className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                  <div className="pb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-black uppercase text-blue-600 dark:text-blue-400">{currentTopic.chapter} Topic</span>
+                      <h3 className="font-black text-base">{currentTopic.title}</h3>
+                    </div>
+                    <span className="text-xs font-bold text-emerald-600 shrink-0">Score: {quizScore}</span>
+                  </div>
                   <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                    <span>Question {quizIndex + 1} of {QUIZ_QUESTIONS.length}</span>
-                    <span className="text-emerald-600">Score: {quizScore}</span>
+                    <span>Question {quizIndex + 1} of {currentTopicQuestions.length}</span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                     <div
                       className="h-full bg-blue-600 transition-all"
-                      style={{ width: `${((quizIndex + 1) / QUIZ_QUESTIONS.length) * 100}%` }}
+                      style={{ width: `${((quizIndex + 1) / currentTopicQuestions.length) * 100}%` }}
                     />
                   </div>
-                  <h3 className="text-lg font-extrabold">{QUIZ_QUESTIONS[quizIndex].q}</h3>
-                  <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">{QUIZ_QUESTIONS[quizIndex].hi}</p>
+                  <h4 className="text-lg font-extrabold">{currentTopicQuestions[quizIndex].q}</h4>
+                  <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">{currentTopicQuestions[quizIndex].hi}</p>
                   <div className="space-y-2.5 pt-2">
-                    {QUIZ_QUESTIONS[quizIndex].options.map((opt, idx) => {
-                      const isCorrect = idx === QUIZ_QUESTIONS[quizIndex].answer;
+                    {currentTopicQuestions[quizIndex].options.map((opt, idx) => {
+                      const isCorrect = idx === currentTopicQuestions[quizIndex].answer;
                       const picked = quizPicked === idx;
                       let style = 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-blue-500';
                       if (quizPicked !== null) {
@@ -605,9 +724,9 @@ export default function App() {
                   </div>
                   {quizPicked !== null && (
                     <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-xs text-slate-700 dark:text-slate-200 space-y-2">
-                      <p><strong>Explanation:</strong> {QUIZ_QUESTIONS[quizIndex].explanation}</p>
+                      <p><strong>Explanation:</strong> {currentTopicQuestions[quizIndex].explanation}</p>
                       <button onClick={nextQuestion} className="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold">
-                        {quizIndex + 1 >= QUIZ_QUESTIONS.length ? 'See Final Score' : 'Next Question →'}
+                        {quizIndex + 1 >= currentTopicQuestions.length ? 'Finish Topic & Mark Green ✓' : 'Next Question →'}
                       </button>
                     </div>
                   )}
@@ -649,8 +768,9 @@ export default function App() {
                             <button onClick={() => toggleFavPdf(book.id)} className={isFav ? 'text-pink-600' : 'text-slate-400'}>
                               <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
                             </button>
-                            <button onClick={() => handleSaveOffline(book, 'pdf')} className={isOff ? 'text-emerald-600' : 'text-slate-400'}>
-                              {isOff ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+                            <button disabled={downloadingId === book.id} onClick={() => handleSaveOffline(book, 'pdf')} className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${isOff ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`}>
+                              {isOff ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                              {downloadingId === book.id ? '...' : isOff ? 'Saved' : 'Download'}
                             </button>
                           </div>
                         </div>
@@ -685,12 +805,24 @@ export default function App() {
                       <strong>Safety Lesson:</strong> {not.lesson}
                     </div>
                     {not.videoUrl && (
-                      <button
-                        onClick={() => setPlayingVideo({ id: not.id, title: not.title, category: 'Case Study', author: not.state, views: 'Notice', duration: '03:00', url: not.videoUrl, description: not.summary, is3D: true })}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold"
-                      >
-                        <PlayCircle className="w-3.5 h-3.5" /> Play Case Study Video
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => setPlayingVideo({ id: not.id, title: not.title, category: 'Case Study', author: not.state, views: 'Notice', duration: '03:00', url: not.videoUrl, description: not.summary, is3D: true })}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold"
+                        >
+                          <PlayCircle className="w-3.5 h-3.5" /> Play Case Study Video
+                        </button>
+                        <button
+                          disabled={downloadingId === not.id}
+                          onClick={() => handleSaveOffline({ id: not.id, title: not.title, category: 'Case Study', author: not.state, url: not.videoUrl, description: not.summary }, 'video')}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold ${
+                            offlineIds.includes(not.id) ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-slate-800'
+                          }`}
+                        >
+                          {offlineIds.includes(not.id) ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                          {downloadingId === not.id ? '...' : offlineIds.includes(not.id) ? 'Downloaded' : 'Download'}
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -872,13 +1004,26 @@ export default function App() {
                   </button>
                 ))}
                 {modal === 'vault' && (
-                  offlineIds.length === 0 ? (
-                    <p className="text-center text-sm text-slate-500 py-8">No offline items yet. Tap Save Offline on any video, PDF, or symbol.</p>
+                  offlineAssets.length === 0 ? (
+                    <p className="text-center text-sm text-slate-500 py-8">No offline items yet. Tap Download on any video, PDF, or symbol.</p>
                   ) : (
-                    offlineIds.map((id) => (
-                      <div key={id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
-                        <span className="font-bold">🔒 Cached Item ID: {id}</span>
-                        <button onClick={() => handleSaveOffline({ id })} className="p-1.5 text-red-500"><Trash2 className="w-4 h-4" /></button>
+                    offlineAssets.map((asset) => (
+                      <div key={asset.id} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
+                        <button
+                          onClick={() => {
+                            setModal(null);
+                            if (asset.type === 'video') setPlayingVideo(asset.data);
+                            else if (asset.type === 'pdf') setReadingBook(asset.data);
+                            else if (asset.type === 'symbol') setSelectedSymbol(asset.data);
+                          }}
+                          className="text-left flex-1 min-w-0"
+                        >
+                          <p className="font-bold text-sm truncate">🔒 {asset.title || asset.id}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {asset.type?.toUpperCase()} {asset.sizeBytes > 0 ? `• ${(asset.sizeBytes / (1024 * 1024)).toFixed(2)} MB` : '• Saved in App'}
+                          </p>
+                        </button>
+                        <button onClick={() => handleSaveOffline({ id: asset.id })} className="p-1.5 text-red-500"><Trash2 className="w-4 h-4" /></button>
                       </div>
                     ))
                   )
@@ -894,6 +1039,7 @@ export default function App() {
             video={playingVideo}
             isFav={favVideos.includes(playingVideo.id)}
             isOffline={offlineIds.includes(playingVideo.id)}
+            isDownloading={downloadingId === playingVideo.id}
             onToggleFav={toggleFavVideo}
             onDownloadOffline={(v) => handleSaveOffline(v, 'video')}
             onClose={() => setPlayingVideo(null)}
@@ -904,6 +1050,7 @@ export default function App() {
             book={readingBook}
             isFav={favPdfs.includes(readingBook.id)}
             isOffline={offlineIds.includes(readingBook.id)}
+            isDownloading={downloadingId === readingBook.id}
             onToggleFav={toggleFavPdf}
             onDownloadOffline={(b) => handleSaveOffline(b, 'pdf')}
             onClose={() => setReadingBook(null)}

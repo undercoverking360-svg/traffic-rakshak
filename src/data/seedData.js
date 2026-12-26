@@ -314,60 +314,126 @@ export const INITIAL_SYMBOLS = [
   { id: 'sym-16', code: 'FIRST_AID', category: 'Informatory', nameEn: 'First Aid Post', nameHi: 'प्राथमिक चिकित्सा', shape: 'square', color: '#2563eb', rule: 'Basic emergency first aid assistance available nearby.' },
 ];
 
-export const QUIZ_QUESTIONS = [
+export const QUIZ_TOPICS = [
   {
-    q: 'What does a continuous single yellow line in the middle of the road mean?',
-    hi: 'सड़क के बीच में लगातार पीली रेखा का क्या अर्थ है?',
-    options: [
-      'Overtaking allowed freely',
-      'No overtaking / Do not cross the line',
-      'Parking zone',
-      'Pedestrian crossing',
+    id: 'topic-1',
+    chapter: 'Chapter 1',
+    title: 'Traffic Signals & Lane Discipline',
+    titleHi: 'ट्रैफिक सिग्नल और लेन अनुशासन',
+    questions: [
+      {
+        q: 'What does a continuous single yellow line in the middle of the road mean?',
+        hi: 'सड़क के बीच में लगातार पीली रेखा का क्या अर्थ है?',
+        options: ['Overtaking allowed freely', 'No overtaking / Do not cross the line', 'Parking zone', 'Pedestrian crossing'],
+        answer: 1,
+        explanation: 'A solid yellow line prohibits crossing over into the opposite lane to overtake.',
+      },
+      {
+        q: 'When the traffic signal turns steady Amber (Yellow), what should you do?',
+        hi: 'जब ट्रैफिक लाइट पीली (Amber) हो जाए, तो आपको क्या करना चाहिए?',
+        options: ['Accelerate fast to cross', 'Stop safely behind the stop line if safe to do so', 'Honk continuously', 'Turn left without looking'],
+        answer: 1,
+        explanation: 'Steady Amber warns that Red is next — slow down and stop safely behind the line.',
+      },
+      {
+        q: 'On an Indian multi-lane highway, which lane is reserved for overtaking?',
+        hi: 'भारतीय मल्टी-लेन हाईवे पर ओवरटेकिंग के लिए कौन सी लेन होती है?',
+        options: ['Extreme left lane', 'Extreme right lane', 'Emergency shoulder', 'Middle lane only'],
+        answer: 1,
+        explanation: 'Drive on the left and keep the extreme right lane clear for overtaking & emergency vehicles.',
+      },
     ],
-    answer: 1,
-    explanation: 'A solid yellow line prohibits crossing over into the opposite lane to overtake.',
   },
   {
-    q: 'What is the maximum speed limit inside a School Zone in India?',
-    hi: 'भारत में स्कूल ज़ोन में अधिकतम गति सीमा क्या है?',
-    options: ['50 km/h', '40 km/h', '25 km/h', '60 km/h'],
-    answer: 2,
-    explanation: 'Under Indian traffic rules, drivers must slow down to 25 km/h near schools.',
-  },
-  {
-    q: 'Which helpline number is the unified National Emergency Number in India?',
-    hi: 'भारत में एकीकृत राष्ट्रीय आपातकालीन हेल्पलाइन नंबर कौन सा है?',
-    options: ['1033', '112', '1098', '1912'],
-    answer: 1,
-    explanation: '112 connects directly to Police, Fire, and Ambulance services across India.',
-  },
-  {
-    q: 'When approaching an oncoming vehicle at night, you should use:',
-    hi: 'रात में सामने से आती गाड़ी को देखकर कौन सी लाइट उपयोग करनी चाहिए?',
-    options: ['High Beam', 'Hazard Lights', 'Low Beam', 'Turn off headlights'],
-    answer: 2,
-    explanation: 'Low beam prevents blinding the oncoming driver and reduces head-on collision risk.',
-  },
-  {
-    q: 'Under the Good Samaritan Law, a helper who takes an accident victim to a hospital:',
-    hi: 'गुड समैरिटन कानून के तहत दुर्घटना पीड़ित की मदद करने वाला व्यक्ति:',
-    options: [
-      'Must pay admission deposit',
-      'Is forced to stay for police interrogation',
-      'Is legally protected from harassment & forced disclosure',
-      'Must appear in court every week',
+    id: 'topic-2',
+    chapter: 'Chapter 2',
+    title: 'Speed Limits & Road Signs',
+    titleHi: 'गति सीमा और सड़क चिह्न',
+    questions: [
+      {
+        q: 'What is the maximum speed limit inside a School Zone in India?',
+        hi: 'भारत में स्कूल ज़ोन में अधिकतम गति सीमा क्या है?',
+        options: ['50 km/h', '40 km/h', '25 km/h', '60 km/h'],
+        answer: 2,
+        explanation: 'Under Indian traffic rules, drivers must slow down to 25 km/h near schools.',
+      },
+      {
+        q: 'Which shape is used for Mandatory / Regulatory traffic signs (except Stop & Give Way)?',
+        hi: 'अनिवार्य यातायात चिह्नों (Stop/Give Way छोड़कर) का आकार कैसा होता है?',
+        options: ['Triangle', 'Circle', 'Square', 'Star'],
+        answer: 1,
+        explanation: 'Mandatory signs are circular; Cautionary signs are triangular; Informatory signs are rectangular.',
+      },
+      {
+        q: 'What does an inverted red-bordered triangle sign mean?',
+        hi: 'उल्टे लाल बॉर्डर वाले त्रिकोण चिह्न का क्या मतलब है?',
+        options: ['School Ahead', 'Give Way / Yield', 'Hospital Ahead', 'No Parking'],
+        answer: 1,
+        explanation: 'An inverted triangle is the universal "Give Way" mandatory sign.',
+      },
     ],
-    answer: 2,
-    explanation: 'Section 134A protects Good Samaritans from civil/criminal liability and police harassment.',
   },
   {
-    q: 'Which digital app documents are legally equivalent to physical DL & RC?',
-    hi: 'कौन से डिजिटल दस्तावेज़ फिजिकल DL और RC के बराबर मान्य हैं?',
-    options: ['WhatsApp photo', 'DigiLocker & mParivahan', 'Screenshot only', 'Instagram story'],
-    answer: 1,
-    explanation: 'Ministry of Road Transport accepts electronic DL/RC issued via DigiLocker or mParivahan.',
+    id: 'topic-3',
+    chapter: 'Chapter 3',
+    title: 'Night Driving & Emergency Aid',
+    titleHi: 'रात की ड्राइविंग और आपातकालीन मदद',
+    questions: [
+      {
+        q: 'When approaching an oncoming vehicle at night, you should use:',
+        hi: 'रात में सामने से आती गाड़ी को देखकर कौन सी लाइट उपयोग करनी चाहिए?',
+        options: ['High Beam', 'Hazard Lights', 'Low Beam', 'Turn off headlights'],
+        answer: 2,
+        explanation: 'Low beam prevents blinding the oncoming driver and reduces head-on collision risk.',
+      },
+      {
+        q: 'Which helpline number is the unified National Emergency Number in India?',
+        hi: 'भारत में एकीकृत राष्ट्रीय आपातकालीन हेल्पलाइन नंबर कौन सा है?',
+        options: ['1033', '112', '1098', '1912'],
+        answer: 1,
+        explanation: '112 connects directly to Police, Fire, and Ambulance services across India.',
+      },
+      {
+        q: 'Under the Good Samaritan Law, a helper who takes an accident victim to a hospital:',
+        hi: 'गुड समैरिटन कानून के तहत दुर्घटना पीड़ित की मदद करने वाला व्यक्ति:',
+        options: ['Must pay admission deposit', 'Is forced to stay for police interrogation', 'Is legally protected from harassment & forced disclosure', 'Must appear in court every week'],
+        answer: 2,
+        explanation: 'Section 134A protects Good Samaritans from civil/criminal liability and police harassment.',
+      },
+    ],
+  },
+  {
+    id: 'topic-4',
+    chapter: 'Chapter 4',
+    title: 'Motor Vehicles Act & Documents',
+    titleHi: 'मोटर वाहन अधिनियम और दस्तावेज़',
+    questions: [
+      {
+        q: 'Which digital app documents are legally equivalent to physical DL & RC?',
+        hi: 'कौन से डिजिटल दस्तावेज़ फिजिकल DL और RC के बराबर मान्य हैं?',
+        options: ['WhatsApp photo', 'DigiLocker & mParivahan', 'Screenshot only', 'Instagram story'],
+        answer: 1,
+        explanation: 'Ministry of Road Transport accepts electronic DL/RC issued via DigiLocker or mParivahan.',
+      },
+      {
+        q: 'What is the minimum validity rule for a Pollution Under Control (PUC) certificate on older vehicles?',
+        hi: 'पुराने वाहनों के लिए PUC सर्टिफिकेट सामान्यतः कितने समय के लिए वैध होता है?',
+        options: ['10 years', '6 months (or 1 year for BS-VI)', 'Lifetime', '1 week'],
+        answer: 1,
+        explanation: 'BS-IV and older vehicles require PUC renewal every 6 months (1 year for new BS-VI).',
+      },
+      {
+        q: 'What is the penalty for blocking an Ambulance / Emergency vehicle under MV Act?',
+        hi: 'एम्बुलेंस / इमरजेंसी वाहन का रास्ता रोकने पर कितना जुर्माना है?',
+        options: ['₹500', '₹1,000', '₹10,000', '₹200'],
+        answer: 2,
+        explanation: 'Section 194E imposes up to ₹10,000 fine and/or 6 months imprisonment for not yielding to emergency vehicles.',
+      },
+    ],
   },
 ];
+
+export const QUIZ_QUESTIONS = QUIZ_TOPICS.flatMap((t) => t.questions);
 
 export const INDIAN_STATES_MAPS = [
   { stateCode: 'UP', name: 'Uttar Pradesh', sizeMB: 42, highways: ['NH-19', 'Yamuna Exp', 'Purvanchal Exp', 'NH-27'], cities: ['Lucknow', 'Varanasi', 'Mirzapur', 'Prayagraj', 'Kanpur', 'Agra', 'Noida'] },

@@ -1,10 +1,32 @@
-import React, { useState } from 'react';
-import { X, BookOpen, ChevronLeft, ChevronRight, Heart, Download, Check, ExternalLink, FileText } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, BookOpen, ChevronLeft, ChevronRight, Heart, Download, Check, ExternalLink, FileText, WifiOff } from 'lucide-react';
+import { getOfflineAssetById } from '../lib/offlineVault.js';
+import LocalPdfViewer from './LocalPdfViewer.jsx';
 
-export default function BookReaderModal({ book, isFav, isOffline, onToggleFav, onDownloadOffline, onClose }) {
+export default function BookReaderModal({ book, isFav, isOffline, isDownloading, onToggleFav, onDownloadOffline, onClose }) {
   const [pageIdx, setPageIdx] = useState(0);
   const [fontSize, setFontSize] = useState(15);
   const [viewMode, setViewMode] = useState(() => (book?.pdfUrl ? 'pdf' : 'book'));
+  const [offlinePdfUrl, setOfflinePdfUrl] = useState('');
+
+  useEffect(() => {
+    let objUrl = '';
+    setOfflinePdfUrl('');
+    if (!book?.id) return;
+
+    getOfflineAssetById(book.id)
+      .then((asset) => {
+        if (asset?.blob instanceof Blob) {
+          objUrl = URL.createObjectURL(asset.blob);
+          setOfflinePdfUrl(objUrl);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [book?.id, isOffline]);
 
   if (!book) return null;
   const pages = book.pages || [];
@@ -13,10 +35,9 @@ export default function BookReaderModal({ book, isFav, isOffline, onToggleFav, o
     title: book.title,
     hindi: book.subtitle || '',
     content: book.description || 'Full PDF loaded in PDF Viewer tab.',
-    tip: 'Use Save Offline to keep this book inside Traffic Rakshak Vault.',
+    tip: 'Use Download Offline to keep this book inside Traffic Rakshak Vault.',
   };
 
-  // Embedded PDF viewer URL (works cleanly on Android WebView & Desktop browsers without download prompt)
   const embeddedPdfSrc = book.pdfUrl
     ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(book.pdfUrl)}`
     : '';
@@ -29,13 +50,20 @@ export default function BookReaderModal({ book, isFav, isOffline, onToggleFav, o
           <div className="flex items-center gap-2.5 min-w-0">
             <BookOpen className="w-5 h-5 text-amber-300 shrink-0" />
             <div className="min-w-0">
-              <h3 className="font-bold text-sm sm:text-base truncate">{book.title}</h3>
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm sm:text-base truncate">{book.title}</h3>
+                {offlinePdfUrl && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
+                    <WifiOff className="w-2.5 h-2.5" /> Offline
+                  </span>
+                )}
+              </div>
               <p className="text-[11px] text-blue-200 truncate">{book.author} • {book.pdfUrl ? 'Full PDF + Book Mode' : 'Book Mode Reader'}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {book.pdfUrl && (
+            {(book.pdfUrl || offlinePdfUrl) && (
               <div className="flex rounded-lg bg-white/10 p-0.5 mr-1">
                 <button
                   onClick={() => setViewMode('pdf')}
@@ -65,11 +93,15 @@ export default function BookReaderModal({ book, isFav, isOffline, onToggleFav, o
               <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} />
             </button>
             <button
+              disabled={isDownloading}
               onClick={() => onDownloadOffline(book)}
-              className={`p-2 rounded-lg transition ${isOffline ? 'bg-emerald-500 text-white' : 'bg-white/10 hover:bg-white/20'}`}
-              title={isOffline ? 'Saved Offline in App' : 'Save Offline in App'}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                isOffline ? 'bg-emerald-500 text-white' : 'bg-white/15 hover:bg-white/25'
+              }`}
+              title={isOffline ? 'Downloaded Offline in App' : 'Download Offline into App'}
             >
               {isOffline ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+              <span className="hidden sm:inline">{isDownloading ? '...' : isOffline ? 'Saved' : 'Download'}</span>
             </button>
             <button onClick={onClose} className="p-2 rounded-lg bg-white/10 hover:bg-red-500/80 transition">
               <X className="w-4 h-4" />
@@ -77,8 +109,12 @@ export default function BookReaderModal({ book, isFav, isOffline, onToggleFav, o
           </div>
         </div>
 
-        {/* Body: Real Full PDF Viewer OR Book Spread */}
-        {viewMode === 'pdf' && book.pdfUrl ? (
+        {/* Body: Offline LocalPdfViewer OR Hosted PDF Viewer OR Book Spread */}
+        {viewMode === 'pdf' && offlinePdfUrl ? (
+          <div className="flex-1 flex flex-col overflow-hidden bg-zinc-950">
+            <LocalPdfViewer dataUrl={offlinePdfUrl} />
+          </div>
+        ) : viewMode === 'pdf' && book.pdfUrl ? (
           <div className="flex-1 flex flex-col bg-slate-950">
             <iframe
               src={embeddedPdfSrc}

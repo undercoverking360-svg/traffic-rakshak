@@ -45,6 +45,16 @@ export async function getAllOfflineAssets() {
   });
 }
 
+export async function getOfflineAssetById(id) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('offline_assets', 'readonly');
+    const req = tx.objectStore('offline_assets').get(id);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
 export async function removeOfflineAsset(id) {
   const db = await openDB();
   return new Promise((resolve, reject) => {

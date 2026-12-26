@@ -1,9 +1,32 @@
-import React from 'react';
-import { X, Heart, Download, Check, Shield, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Heart, Download, Check, Shield, Sparkles, WifiOff } from 'lucide-react';
+import { getOfflineAssetById } from '../lib/offlineVault.js';
 
-export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav, onDownloadOffline, onClose }) {
+export default function VideoPlayerModal({ video, isFav, isOffline, isDownloading, onToggleFav, onDownloadOffline, onClose }) {
+  const [offlineSrc, setOfflineSrc] = useState('');
+
+  useEffect(() => {
+    let objUrl = '';
+    setOfflineSrc('');
+    if (!video?.id) return;
+
+    getOfflineAssetById(video.id)
+      .then((asset) => {
+        if (asset?.blob instanceof Blob) {
+          objUrl = URL.createObjectURL(asset.blob);
+          setOfflineSrc(objUrl);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [video?.id, isOffline]);
+
   if (!video) return null;
-  const isYouTube = video.url?.includes('youtube.com/embed') || video.url?.includes('youtu.be');
+  const playUrl = offlineSrc || video.url;
+  const isYouTube = !offlineSrc && (playUrl?.includes('youtube.com/embed') || playUrl?.includes('youtu.be'));
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6 animate-fade-in">
@@ -17,6 +40,11 @@ export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav,
                 <Sparkles className="w-2.5 h-2.5" /> 3D
               </span>
             )}
+            {offlineSrc && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white inline-flex items-center gap-1 shrink-0">
+                <WifiOff className="w-2.5 h-2.5" /> Offline Ready
+              </span>
+            )}
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg bg-white/10 hover:bg-red-500 transition">
             <X className="w-4 h-4" />
@@ -26,7 +54,7 @@ export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav,
         <div className="aspect-video bg-black relative">
           {isYouTube ? (
             <iframe
-              src={video.url}
+              src={playUrl}
               title={video.title}
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -34,7 +62,8 @@ export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav,
             />
           ) : (
             <video
-              src={video.url}
+              key={playUrl}
+              src={playUrl}
               controls
               controlsList="nodownload noremoteplayback"
               disablePictureInPicture
@@ -62,15 +91,16 @@ export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav,
                 {isFav ? 'Favorited' : 'Favorite'}
               </button>
               <button
+                disabled={isDownloading}
                 onClick={() => onDownloadOffline(video)}
                 className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
                   isOffline
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-blue-600 hover:bg-blue-700 text-white'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60'
                 }`}
               >
                 {isOffline ? <Check className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
-                {isOffline ? 'Saved in App' : 'Save Offline'}
+                {isDownloading ? 'Downloading...' : isOffline ? 'Downloaded in App' : 'Download Offline'}
               </button>
             </div>
           </div>
@@ -79,7 +109,7 @@ export default function VideoPlayerModal({ video, isFav, isOffline, onToggleFav,
             {video.description}
           </p>
           <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-            * Offline copies remain locked inside the Traffic Rakshak app vault only. Screen recording is prohibited.
+            * Downloaded video bytes stay locked inside Traffic Rakshak Offline Vault only.
           </p>
         </div>
       </div>
