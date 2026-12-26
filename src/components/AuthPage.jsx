@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Shield, Mail, Lock, User, Phone, MapPin, Building2, Home, Hash, ArrowRight, Sparkles, Eye, EyeOff, Camera } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../lib/supabase.js';
-import { resizeAvatarFile } from '../lib/imageUtils.js';
+import { supabase, isSupabaseConfigured, fetchUserProfileFromCloud, syncUserProfileToCloud } from '../lib/supabase.js';
+import { compressAvatarFile } from '../lib/imageUtils.js';
 
 export default function AuthPage({ onAuthSuccess, onSkip }) {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
@@ -9,6 +9,7 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [customAvatar, setCustomAvatar] = useState('');
+  const [customAvatarBlob, setCustomAvatarBlob] = useState(null);
   const avatarInputRef = useRef(null);
 
   const [form, setForm] = useState({
@@ -26,7 +27,8 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await resizeAvatarFile(file, 256);
+      const { blob, dataUrl } = await compressAvatarFile(file, 192, 0.68);
+      setCustomAvatarBlob(blob);
       setCustomAvatar(dataUrl);
     } catch {
       setError('Could not read profile photo.');
@@ -45,24 +47,7 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
           setLoading(false);
           return;
         }
-        if (isSupabaseConfigured && supabase) {
-          const { error: supaErr } = await supabase.auth.signUp({
-            email: form.email.trim(),
-            password: form.password,
-            options: {
-              data: {
-                full_name: form.name.trim(),
-                phone: form.phone.trim(),
-                state: form.state.trim(),
-                district: form.district.trim(),
-                city: form.city.trim(),
-                pincode: form.pincode.trim(),
-              },
-            },
-          });
-          if (supaErr) throw supaErr;
-        }
-        onAuthSuccess({
+        let syncedProfile = {
           name: form.name.trim(),
           phone: form.phone.trim() || '+91 9876543210',
           email: form.email.trim(),
@@ -71,7 +56,29 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
           city: form.city.trim() || form.district.trim() || 'City',
           pincode: form.pincode.trim() || '231001',
           avatar: customAvatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(form.name.trim())}`,
-        });
+        };
+        if (isSupabaseConfigured && supabase) {
+          const { data, error: supaErr } = await supabase.auth.signUp({
+            email: form.email.trim(),
+            password: form.password,
+            options: {
+              data: {
+                full_name: syncedProfile.name,
+                phone: syncedProfile.phone,
+                state: syncedProfile.state,
+                district: syncedProfile.district,
+                city: syncedProfile.city,
+                pincode: syncedProfile.pincode,
+              },
+            },
+          });
+          if (supaErr) throw supaErr;
+          if (data?.session) {
+            const res = await syncUserProfileToCloud(syncedProfile, customAvatarBlob);
+            if (res?.profile) syncedProfile = res.profile;
+          }
+        }
+        onAuthSuccess(syncedProfile);
       } else {
         if (!form.email.trim() || !form.password) {
           setError('Please enter your email and password.');
@@ -84,15 +91,15 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
             password: form.password,
           });
           if (supaErr) throw supaErr;
-          const meta = data.user?.user_metadata || {};
-          onAuthSuccess({
-            name: meta.full_name || form.email.split('@')[0],
-            phone: meta.phone || '',
+          const cloudProfile = await fetchUserProfileFromCloud(data.user);
+          onAuthSuccess(cloudProfile || {
+            name: form.email.split('@')[0],
+            phone: '',
             email: form.email.trim(),
-            state: meta.state || 'Uttar Pradesh',
-            district: meta.district || 'Mirzapur',
-            city: meta.city || '',
-            pincode: meta.pincode || '',
+            state: 'Uttar Pradesh',
+            district: 'Mirzapur',
+            city: '',
+            pincode: '',
             avatar: `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(form.email.trim())}`,
           });
         } else {

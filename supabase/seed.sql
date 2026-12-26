@@ -5,7 +5,7 @@
 
 insert into public.videos (title, category, duration, author, is_3d, is_featured, video_url, thumbnail_url, description)
 values
-  ('Golden Rules of Indian Highways (3D Animated)', 'Latest Updates', '06:42', 'Traffic Rakshak Academy', true, true, 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=900&q=80', 'Lane discipline, overtaking signals, blind spot awareness, and expressway speed limits.'),
+  ('Golden Rules of Indian Highways (3D Animated)', 'Latest Updates', '06:42', 'Traffic Rakshak Academy', true, true, 'https://www.youtube.com/embed/j3eaQLPY7xA', 'https://i.ytimg.com/vi/j3eaQLPY7xA/hqdefault.jpg', 'Lane discipline, overtaking signals, blind spot awareness, and expressway speed limits.'),
   ('Good Samaritan Law & Golden Hour First Aid', 'Emergency', '07:10', 'Traffic Rakshak Medical', true, true, 'https://www.w3schools.com/html/mov_bbb.mp4', 'https://images.unsplash.com/photo-1587745416684-47953f16f02f?auto=format&fit=crop&w=900&q=80', 'Supreme Court Good Samaritan Law protections and Golden Hour aid.')
 on conflict do nothing;
 

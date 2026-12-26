@@ -195,3 +195,147 @@ export function mapChatFromDB(r) {
     isBot: Boolean(r.is_bot),
   };
 }
+
+function dataUrlToBlob(dataUrl) {
+  const [header, base64] = String(dataUrl).split(',');
+  const mime = header?.match(/:(.*?);/)?.[1] || 'image/jpeg';
+  const binary = atob(base64 || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+export async function uploadCompressedAvatar(userId, blobOrDataUrl) {
+  if (!supabase || !userId || !blobOrDataUrl) return { publicUrl: '', error: 'Missing args' };
+  try {
+    const fileBlob =
+      blobOrDataUrl instanceof Blob
+        ? blobOrDataUrl
+        : String(blobOrDataUrl).startsWith('data:')
+        ? dataUrlToBlob(blobOrDataUrl)
+        : null;
+    if (!fileBlob) return { publicUrl: '', error: 'Invalid blob' };
+
+    const filePath = `${userId}/avatar.jpg`;
+    const { error: upErr } = await supabase.storage
+      .from('avatars')
+      .upload(filePath, fileBlob, {
+        upsert: true,
+        contentType: 'image/jpeg',
+        cacheControl: '3600',
+      });
+    if (upErr) return { publicUrl: '', error: upErr.message };
+
+    const { data } = supabase.storage.from('avatars').getPublicUrl(filePath);
+    const sep = data?.publicUrl?.includes('?') ? '&' : '?';
+    return { publicUrl: `${data.publicUrl}${sep}v=${Date.now()}`, error: null };
+  } catch (err) {
+    return { publicUrl: '', error: err?.message || 'Avatar upload failed' };
+  }
+}
+
+export async function fetchUserProfileFromCloud(authUser) {
+  if (!supabase || !authUser?.id) return null;
+  const meta = authUser.user_metadata || {};
+  const fallbackAvatar = `https://api.dicebear.com/9.x/avataaars/svg?seed=${encodeURIComponent(
+    authUser.email || authUser.id
+  )}`;
+
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .single();
+
+    return {
+      name: data?.full_name || meta.full_name || (authUser.email || 'User').split('@')[0],
+      phone: data?.phone || meta.phone || '',
+      email: data?.email || authUser.email || '',
+      state: data?.state || meta.state || 'Uttar Pradesh',
+      district: data?.district || meta.district || 'Mirzapur',
+      city: data?.city_village || meta.city || '',
+      pincode: data?.pincode || meta.pincode || '',
+      avatar: data?.avatar_url || meta.avatar_url || fallbackAvatar,
+    };
+  } catch {
+    return {
+      name: meta.full_name || (authUser.email || 'User').split('@')[0],
+      phone: meta.phone || '',
+      email: authUser.email || '',
+      state: meta.state || 'Uttar Pradesh',
+      district: meta.district || 'Mirzapur',
+      city: meta.city || '',
+      pincode: meta.pincode || '',
+      avatar: meta.avatar_url || fallbackAvatar,
+    };
+  }
+}
+
+export async function syncUserProfileToCloud(profile, avatarBlob = null) {
+  if (!supabase) return { savedToCloud: false, storageMode: 'none', profile, error: 'Supabase not configured' };
+
+  const { data: userData } = await supabase.auth.getUser();
+  const user = userData?.user;
+  if (!user?.id) {
+    return {
+      savedToCloud: false,
+      storageMode: 'unauthenticated',
+      profile,
+      error: 'Login required to save photo on Supabase server.',
+    };
+  }
+
+  let finalAvatar = profile.avatar || '';
+  let storageMode = 'existing-url';
+
+  if (avatarBlob || String(profile.avatar || '').startsWith('data:image/')) {
+    const { publicUrl, error: storageErr } = await uploadCompressedAvatar(
+      user.id,
+      avatarBlob || profile.avatar
+    );
+    if (publicUrl) {
+      finalAvatar = publicUrl;
+      storageMode = 'storage-bucket';
+    } else {
+      storageMode = 'profiles-db';
+      console.warn('[Avatar Storage fallback to profiles DB]:', storageErr);
+    }
+  }
+
+  const nextProfile = { ...profile, email: profile.email || user.email || '', avatar: finalAvatar };
+
+  const { error: dbErr } = await supabase.from('profiles').upsert(
+    {
+      id: user.id,
+      email: nextProfile.email,
+      full_name: nextProfile.name,
+      phone: nextProfile.phone || null,
+      state: nextProfile.state || null,
+      district: nextProfile.district || null,
+      city_village: nextProfile.city || null,
+      pincode: nextProfile.pincode || null,
+      avatar_url: finalAvatar || null,
+    },
+    { onConflict: 'id' }
+  );
+
+  await supabase.auth
+    .updateUser({
+      data: {
+        full_name: nextProfile.name,
+        phone: nextProfile.phone,
+        state: nextProfile.state,
+        district: nextProfile.district,
+        city: nextProfile.city,
+        pincode: nextProfile.pincode,
+        avatar_url: finalAvatar,
+      },
+    })
+    .catch(() => {});
+
+  if (dbErr) {
+    return { savedToCloud: false, storageMode, profile: nextProfile, error: dbErr.message };
+  }
+  return { savedToCloud: true, storageMode, profile: nextProfile, error: null };
+}

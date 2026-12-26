@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { X, Save, User, Phone, Mail, MapPin, Building2, Home, Hash, Camera, RotateCcw } from 'lucide-react';
-import { resizeAvatarFile } from '../lib/imageUtils.js';
+import { X, Save, User, Phone, Mail, MapPin, Building2, Home, Hash, Camera, RotateCcw, Loader2 } from 'lucide-react';
+import { compressAvatarFile } from '../lib/imageUtils.js';
 
 const PRESET_AVATARS = [
   'https://api.dicebear.com/9.x/avataaars/svg?seed=TrafficRakshak',
@@ -12,6 +12,9 @@ const PRESET_AVATARS = [
 
 export default function ProfileModal({ profile, onSave, onClose }) {
   const [form, setForm] = useState(profile);
+  const [pendingBlob, setPendingBlob] = useState(null);
+  const [compressedKb, setCompressedKb] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [photoErr, setPhotoErr] = useState('');
   const fileRef = useRef(null);
 
@@ -20,17 +23,27 @@ export default function ProfileModal({ profile, onSave, onClose }) {
     if (!file) return;
     setPhotoErr('');
     try {
-      const dataUrl = await resizeAvatarFile(file, 256);
+      const { blob, dataUrl, sizeKb } = await compressAvatarFile(file, 192, 0.68);
+      setPendingBlob(blob);
+      setCompressedKb(sizeKb);
       setForm((prev) => ({ ...prev, avatar: dataUrl }));
     } catch {
       setPhotoErr('Could not process this image. Try another photo.');
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave(form);
-    onClose();
+    setPhotoErr('');
+    setSaving(true);
+    try {
+      await onSave(form, pendingBlob);
+      onClose();
+    } catch (err) {
+      setPhotoErr(err?.message || 'Failed to upload profile to Supabase.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -69,6 +82,11 @@ export default function ProfileModal({ profile, onSave, onClose }) {
               >
                 <Camera className="w-3 h-3" /> Change Profile Photo
               </button>
+              {compressedKb > 0 && (
+                <p className="text-[10px] text-emerald-300 font-bold mt-0.5">
+                  Compressed: {compressedKb} KB • Ready for Supabase Upload
+                </p>
+              )}
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg bg-white/15 hover:bg-white/25">
@@ -77,13 +95,18 @@ export default function ProfileModal({ profile, onSave, onClose }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-          {/* Quick Avatar Presets + Upload */}
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Profile Photo (Gallery / Preset)</span>
+              <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                Profile Photo (Compressed &rarr; Supabase Cloud)
+              </span>
               <button
                 type="button"
-                onClick={() => setForm((prev) => ({ ...prev, avatar: PRESET_AVATARS[0] }))}
+                onClick={() => {
+                  setPendingBlob(null);
+                  setCompressedKb(0);
+                  setForm((prev) => ({ ...prev, avatar: PRESET_AVATARS[0] }));
+                }}
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-blue-600"
               >
                 <RotateCcw className="w-3 h-3" /> Reset
@@ -101,7 +124,11 @@ export default function ProfileModal({ profile, onSave, onClose }) {
                 <button
                   key={url}
                   type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, avatar: url }))}
+                  onClick={() => {
+                    setPendingBlob(null);
+                    setCompressedKb(0);
+                    setForm((prev) => ({ ...prev, avatar: url }));
+                  }}
                   className={`w-9 h-9 rounded-full overflow-hidden border-2 shrink-0 transition ${
                     form.avatar === url ? 'border-blue-600 scale-110' : 'border-transparent opacity-75 hover:opacity-100'
                   }`}
@@ -146,15 +173,18 @@ export default function ProfileModal({ profile, onSave, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700"
+              disabled={saving}
+              className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-semibold text-sm hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm"
+              disabled={saving}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm disabled:opacity-60"
             >
-              <Save className="w-4 h-4" /> Save Profile
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              {saving ? 'Uploading to Supabase...' : 'Save to Cloud'}
             </button>
           </div>
         </form>

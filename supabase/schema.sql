@@ -180,11 +180,16 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.profiles (id, email, full_name, avatar_url)
+  insert into public.profiles (id, email, full_name, phone, state, district, city_village, pincode, avatar_url)
   values (
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data ->> 'full_name', split_part(new.email, '@', 1)),
+    new.raw_user_meta_data ->> 'phone',
+    new.raw_user_meta_data ->> 'state',
+    new.raw_user_meta_data ->> 'district',
+    new.raw_user_meta_data ->> 'city',
+    new.raw_user_meta_data ->> 'pincode',
     coalesce(new.raw_user_meta_data ->> 'avatar_url', '')
   )
   on conflict (id) do nothing;
@@ -223,9 +228,11 @@ alter table public.community_posts enable row level security;
 alter table public.chat_messages enable row level security;
 alter table public.favorites enable row level security;
 
--- Profiles: users read/update own profile; admins read all
+-- Profiles: users read/insert/update own profile; admins read all
 create policy "Users view own profile" on public.profiles
   for select using (auth.uid() = id or public.is_admin());
+create policy "Users insert own profile" on public.profiles
+  for insert with check (auth.uid() = id);
 create policy "Users update own profile" on public.profiles
   for update using (auth.uid() = id) with check (auth.uid() = id);
 
@@ -268,7 +275,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.videos, public.pdf_books, public.notices, public.traffic_symbols, public.offline_maps, public.community_posts, public.chat_messages to anon, authenticated;
 
 -- Authenticated write access (enforced by RLS)
-grant select, update on public.profiles to authenticated;
+grant select, insert, update on public.profiles to authenticated;
 grant insert, update, delete on public.videos, public.pdf_books, public.notices, public.traffic_symbols, public.offline_maps to authenticated;
 grant insert, delete on public.community_posts, public.chat_messages to authenticated;
 grant select, insert, update, delete on public.favorites to authenticated;
@@ -299,3 +306,30 @@ drop policy if exists "Admin delete traffic-media" on storage.objects;
 create policy "Admin delete traffic-media"
   on storage.objects for delete to authenticated
   using (bucket_id = 'traffic-media' and public.is_admin());
+
+-- =============================================================================
+-- USER AVATARS BUCKET (Compressed ~7 KB/user profile photos for millions of users)
+-- =============================================================================
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public read avatars" on storage.objects;
+create policy "Public read avatars"
+  on storage.objects for select
+  using (bucket_id = 'avatars');
+
+drop policy if exists "Users upload own avatar" on storage.objects;
+create policy "Users upload own avatar"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]);
+
+drop policy if exists "Users update own avatar" on storage.objects;
+create policy "Users update own avatar"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]);
+
+drop policy if exists "Users delete own avatar" on storage.objects;
+create policy "Users delete own avatar"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and auth.uid()::text = (storage.foldername(name))[1]);

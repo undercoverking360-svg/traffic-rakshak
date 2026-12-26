@@ -12,9 +12,9 @@ import {
 } from './data/seedData.js';
 import { getAllOfflineAssets, saveOfflineAsset, removeOfflineAsset } from './lib/offlineVault.js';
 import {
-  isSupabaseConfigured, fetchRemoteTable, insertRemoteRow,
+  supabase, isSupabaseConfigured, fetchRemoteTable, insertRemoteRow,
   mapVideoFromDB, mapPdfFromDB, mapNoticeFromDB, mapMapFromDB,
-  mapPostFromDB, mapChatFromDB
+  mapPostFromDB, mapChatFromDB, fetchUserProfileFromCloud, syncUserProfileToCloud
 } from './lib/supabase.js';
 import ScreenGuard from './components/ScreenGuard.jsx';
 import SymbolSvg from './components/SymbolSvg.jsx';
@@ -89,7 +89,12 @@ export default function App() {
     localStorage.setItem('tr_dark', JSON.stringify(dark));
   }, [dark]);
 
-  useEffect(() => { localStorage.setItem('tr_profile', JSON.stringify(profile)); }, [profile]);
+  useEffect(() => {
+    const cleanForCache = String(profile?.avatar || '').startsWith('data:image/')
+      ? { ...profile, avatar: DEFAULT_USER_PROFILE.avatar }
+      : profile;
+    localStorage.setItem('tr_profile', JSON.stringify(cleanForCache));
+  }, [profile]);
   useEffect(() => { localStorage.setItem('tr_videos', JSON.stringify(videos)); }, [videos]);
   useEffect(() => { localStorage.setItem('tr_pdfs', JSON.stringify(pdfBooks)); }, [pdfBooks]);
   useEffect(() => { localStorage.setItem('tr_notices', JSON.stringify(notices)); }, [notices]);
@@ -104,11 +109,18 @@ export default function App() {
     getAllOfflineAssets().then(setOfflineAssets).catch(() => {});
   }, []);
 
-  // Live Supabase Sync on App Load
+  // Live Supabase Sync + Cloud Profile Hydration on App Load
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let active = true;
     (async () => {
+      if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (active && data?.session?.user) {
+          const cloudProf = await fetchUserProfileFromCloud(data.session.user);
+          if (active && cloudProf) setProfile(cloudProf);
+        }
+      }
       const [vids, pdfs, nots, maps, posts, chats] = await Promise.all([
         fetchRemoteTable('videos', 'created_at', false),
         fetchRemoteTable('pdf_books', 'created_at', false),
@@ -1068,7 +1080,24 @@ export default function App() {
           />
         )}
         {modal === 'donate' && <DonateModal onClose={() => setModal(null)} />}
-        {modal === 'profile' && <ProfileModal profile={profile} onSave={(p) => { setProfile(p); notify('Profile updated!'); }} onClose={() => setModal(null)} />}
+        {modal === 'profile' && (
+          <ProfileModal
+            profile={profile}
+            onSave={async (p, avatarBlob) => {
+              const res = await syncUserProfileToCloud(p, avatarBlob);
+              if (!res.savedToCloud) {
+                throw new Error(res.error || 'Please Login first to save photo on Supabase.');
+              }
+              setProfile(res.profile);
+              notify(
+                res.storageMode === 'storage-bucket'
+                  ? 'Compressed photo uploaded to Supabase Storage!'
+                  : 'Profile saved to Supabase Cloud!'
+              );
+            }}
+            onClose={() => setModal(null)}
+          />
+        )}
         {modal === 'digicloud' && <DigiCloudModal onClose={() => setModal(null)} onNotify={notify} />}
         {modal === 'vehicle' && <VehicleCheckModal onClose={() => setModal(null)} />}
         {modal === 'maps' && <OfflineMapsModal states={statesMaps} onClose={() => setModal(null)} onNotify={notify} />}
