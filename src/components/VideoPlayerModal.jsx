@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, Heart, Download, Check, Shield, Sparkles, WifiOff } from 'lucide-react';
 import { getOfflineAssetById } from '../lib/offlineVault.js';
+import { extractDriveId, getDrivePreviewUrl } from '../lib/driveUtils.js';
 
 export default function VideoPlayerModal({ video, isFav, isOffline, isDownloading, onToggleFav, onDownloadOffline, onClose }) {
   const [offlineSrc, setOfflineSrc] = useState('');
@@ -26,7 +27,9 @@ export default function VideoPlayerModal({ video, isFav, isOffline, isDownloadin
 
   if (!video) return null;
   const playUrl = offlineSrc || video.url;
+  const isDrive = !offlineSrc && Boolean(extractDriveId(playUrl));
   const isYouTube = !offlineSrc && (playUrl?.includes('youtube.com/embed') || playUrl?.includes('youtu.be'));
+  const embedUrl = isDrive ? getDrivePreviewUrl(playUrl) : playUrl;
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-3 sm:p-6 animate-fade-in">
@@ -52,9 +55,9 @@ export default function VideoPlayerModal({ video, isFav, isOffline, isDownloadin
         </div>
 
         <div className="aspect-video bg-black relative">
-          {isYouTube ? (
+          {isYouTube || isDrive ? (
             <iframe
-              src={playUrl}
+              src={embedUrl}
               title={video.title}
               className="w-full h-full"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

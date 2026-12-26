@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { X, Map as MapIcon, Download, Check, Navigation, Trash2, Search, Crosshair, FileText, ExternalLink } from 'lucide-react';
 import { getAllOfflineMaps, saveOfflineMapPack, deleteOfflineMapPack } from '../lib/offlineVault.js';
+import { extractDriveId, getDrivePreviewUrl } from '../lib/driveUtils.js';
 
 // Real geographic coordinates (lat, lng) for Indian States & major hubs
 const STATE_COORDS = {
@@ -247,7 +248,9 @@ export default function OfflineMapsModal({ states, onClose, onNotify }) {
                 <div className="flex-1 min-h-[340px] flex flex-col rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
                   <iframe
                     src={
-                      activeState.mapPackUrl.toLowerCase().endsWith('.pdf')
+                      extractDriveId(activeState.mapPackUrl)
+                        ? getDrivePreviewUrl(activeState.mapPackUrl)
+                        : activeState.mapPackUrl.toLowerCase().endsWith('.pdf')
                         ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(activeState.mapPackUrl)}`
                         : activeState.mapPackUrl
                     }

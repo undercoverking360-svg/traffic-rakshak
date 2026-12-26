@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, BookOpen, ChevronLeft, ChevronRight, Heart, Download, Check, ExternalLink, FileText, WifiOff } from 'lucide-react';
 import { getOfflineAssetById } from '../lib/offlineVault.js';
 import LocalPdfViewer from './LocalPdfViewer.jsx';
+import { extractDriveId, getDrivePreviewUrl } from '../lib/driveUtils.js';
 
 export default function BookReaderModal({ book, isFav, isOffline, isDownloading, onToggleFav, onDownloadOffline, onClose }) {
   const [pageIdx, setPageIdx] = useState(0);
@@ -39,7 +40,9 @@ export default function BookReaderModal({ book, isFav, isOffline, isDownloading,
   };
 
   const embeddedPdfSrc = book.pdfUrl
-    ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(book.pdfUrl)}`
+    ? extractDriveId(book.pdfUrl)
+      ? getDrivePreviewUrl(book.pdfUrl)
+      : `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(book.pdfUrl)}`
     : '';
 
   return (
