@@ -9,3 +9,5 @@ android/.gradle
 android/app/build
 android/build
 android/local.properties
+android/app/*.p12
+android/app/*.jks

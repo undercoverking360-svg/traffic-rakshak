@@ -27,6 +27,19 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Compute Monotonic Version & Decode Persistent Keystore
+        run: |
+          VER_CODE=$((GITHUB_RUN_NUMBER + 10))
+          VER_NAME="1.0.${VER_CODE}"
+          echo "APP_VERSION_CODE=$VER_CODE" >> $GITHUB_ENV
+          echo "APP_VERSION_NAME=$VER_NAME" >> $GITHUB_ENV
+          echo "VITE_APP_VERSION_CODE=$VER_CODE" >> $GITHUB_ENV
+          echo "VITE_APP_VERSION_NAME=$VER_NAME" >> $GITHUB_ENV
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/traffic-rakshak.p12
+            echo "Decoded persistent PKCS12 keystore!"
+          fi
+
       - name: Accept Android SDK Licenses & Prepare SDK
         run: |
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
@@ -43,7 +56,11 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Build Signed APK
+        env:
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           cd android
           chmod +x gradlew
@@ -64,4 +81,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes || true
-          gh release create latest traffic-rakshak-debug.apk --title "Traffic Rakshak Latest APK" --notes "Latest Traffic Rakshak Public User APK (B&W Logo, Splash + Awareness Tone, Live Supabase Sync, FLAG_SECURE, No Admin Panel)"
+          gh release create latest traffic-rakshak-debug.apk \
+            --title "Traffic Rakshak v${APP_VERSION_NAME}" \
+            --notes "VERSION_CODE:${APP_VERSION_CODE}
+          VERSION_NAME:${APP_VERSION_NAME}
+          Persistent SHA-1 signed APK — direct OTA update supported without uninstalling."

@@ -31,6 +31,7 @@ import LinksModal from './components/LinksModal.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import SplashScreen from './components/SplashScreen.jsx';
 import PermissionsModal from './components/PermissionsModal.jsx';
+import OtaUpdateBanner, { CURRENT_VERSION_NAME } from './components/OtaUpdateBanner.jsx';
 
 const loadLS = (key, fallback) => {
   try {
@@ -80,7 +81,8 @@ export default function App() {
   // Modals
   const [playingVideo, setPlayingVideo] = useState(null);
   const [readingBook, setReadingBook] = useState(null);
-  const [modal, setModal] = useState(null); // 'donate'|'profile'|'digicloud'|'vehicle'|'chat'|'opinion'|'maps'|'admin'|'links'|'fav-vids'|'fav-pdfs'|'vault'
+  const [modal, setModal] = useState(null); // 'donate'|'profile'|'digicloud'|'vehicle'|'chat'|'opinion'|'maps'|'links'|'fav-vids'|'fav-pdfs'|'vault'
+  const [otaTrigger, setOtaTrigger] = useState(0);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -932,6 +934,7 @@ export default function App() {
                   { label: 'Share Your Opinion', icon: Users, color: 'text-blue-500', action: () => setModal('opinion') },
                   { label: `Offline Vault (${offlineIds.length})`, icon: Download, color: 'text-teal-500', action: () => setModal('vault') },
                   { label: 'App Permissions', icon: Shield, color: 'text-zinc-500 dark:text-zinc-300', action: () => setModal('permissions') },
+                  { label: `Check Update (v${CURRENT_VERSION_NAME})`, icon: Sparkles, color: 'text-emerald-500', action: () => setOtaTrigger((n) => n + 1) },
                 ].map((item) => {
                   const Icon = item.icon;
                   return (
@@ -1123,6 +1126,13 @@ export default function App() {
             {toast}
           </div>
         )}
+
+        <OtaUpdateBanner
+          repoSlug="undercoverking360-svg/traffic-rakshak"
+          appTitle="Traffic Rakshak"
+          manualTrigger={otaTrigger}
+          onUpToDate={notify}
+        />
       </div>
     </ScreenGuard>
   );
