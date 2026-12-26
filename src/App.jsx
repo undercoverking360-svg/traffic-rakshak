@@ -798,7 +798,15 @@ export default function App() {
                       </span>
                       <span className="text-slate-500">{not.date}</span>
                     </div>
-                    <AnimatedCaseStudy type={not.animationType} />
+                    {not.imageUrl ? (
+                      <img
+                        src={not.imageUrl}
+                        alt={not.title}
+                        className="w-full h-44 object-cover rounded-xl border border-slate-200 dark:border-slate-800"
+                      />
+                    ) : (
+                      <AnimatedCaseStudy type={not.animationType} />
+                    )}
                     <h3 className="font-extrabold text-base">{not.title}</h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{not.summary}</p>
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border-l-4 border-emerald-500 text-xs text-emerald-900 dark:text-emerald-200">

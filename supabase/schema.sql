@@ -72,6 +72,7 @@ create table if not exists public.notices (
   summary text not null,
   safety_lesson text,
   animation_type text default 'fog-collision',
+  image_url text,
   video_url text,
   published_date date not null default current_date,
   created_at timestamptz not null default now()
@@ -271,3 +272,30 @@ grant select, update on public.profiles to authenticated;
 grant insert, update, delete on public.videos, public.pdf_books, public.notices, public.traffic_symbols, public.offline_maps to authenticated;
 grant insert, delete on public.community_posts, public.chat_messages to authenticated;
 grant select, insert, update, delete on public.favorites to authenticated;
+
+-- =============================================================================
+-- SUPABASE STORAGE BUCKET FOR ADMIN DIRECT UPLOADS (Videos, Images, PDFs, Maps)
+-- =============================================================================
+insert into storage.buckets (id, name, public)
+values ('traffic-media', 'traffic-media', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public read traffic-media" on storage.objects;
+create policy "Public read traffic-media"
+  on storage.objects for select
+  using (bucket_id = 'traffic-media');
+
+drop policy if exists "Admin upload traffic-media" on storage.objects;
+create policy "Admin upload traffic-media"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'traffic-media' and public.is_admin());
+
+drop policy if exists "Admin update traffic-media" on storage.objects;
+create policy "Admin update traffic-media"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'traffic-media' and public.is_admin());
+
+drop policy if exists "Admin delete traffic-media" on storage.objects;
+create policy "Admin delete traffic-media"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'traffic-media' and public.is_admin());

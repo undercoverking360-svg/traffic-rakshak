@@ -129,6 +129,7 @@ export function mapNoticeFromDB(r) {
     summary: r.summary,
     lesson: r.safety_lesson || '',
     animationType: r.animation_type || 'fog-collision',
+    imageUrl: r.image_url || '',
     videoUrl: r.video_url || '',
   };
 }
@@ -143,6 +144,7 @@ export function mapNoticeToDB(n) {
     summary: n.summary,
     safety_lesson: n.lesson || '',
     animation_type: n.animationType || 'fog-collision',
+    image_url: n.imageUrl || null,
     video_url: n.videoUrl || null,
   };
 }
