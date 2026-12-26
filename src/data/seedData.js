@@ -435,9 +435,29 @@ export const RTO_STATE_MAP = {
 };
 
 export const RTO_CITY_SAMPLE = {
-  UP63: 'Mirzapur RTO', UP65: 'Varanasi RTO', UP32: 'Lucknow RTO', UP70: 'Prayagraj RTO',
-  UP16: 'Noida (GB Nagar) RTO', UP78: 'Kanpur RTO', UP80: 'Agra RTO',
-  DL01: 'Mall Road, North Delhi', DL03: 'Sheikh Sarai, South Delhi', DL04: 'Janakpuri, West Delhi',
-  MH01: 'Mumbai Central (Tardeo)', MH02: 'Mumbai West (Andheri)', MH12: 'Pune RTO', MH14: 'Pimpri-Chinchwad',
-  BR01: 'Patna RTO', RJ14: 'Jaipur South RTO', KA01: 'Koramangala, Bengaluru', TN01: 'Chennai Central',
+  // Uttar Pradesh
+  UP14: 'Ghaziabad RTO', UP15: 'Meerut RTO', UP16: 'Noida (Gautam Buddha Nagar) RTO', UP21: 'Moradabad RTO',
+  UP25: 'Bareilly RTO', UP32: 'Lucknow RTO', UP42: 'Ayodhya (Faizabad) RTO', UP53: 'Gorakhpur RTO',
+  UP62: 'Jaunpur RTO', UP63: 'Mirzapur RTO', UP64: 'Sonbhadra RTO', UP65: 'Varanasi RTO',
+  UP66: 'Bhadohi (SRN) RTO', UP67: 'Chandauli RTO', UP70: 'Prayagraj RTO', UP78: 'Kanpur Nagar RTO',
+  UP80: 'Agra RTO', UP81: 'Aligarh RTO', UP85: 'Mathura RTO', UP93: 'Jhansi RTO',
+  // Delhi
+  DL01: 'Mall Road (North Delhi) RTO', DL02: 'Tilak Marg (New Delhi) RTO', DL03: 'Sheikh Sarai (South Delhi) RTO',
+  DL04: 'Janakpuri (West Delhi) RTO', DL05: 'Loni Road (North East) RTO', DL06: 'Sarai Kale Khan (Central) RTO',
+  DL07: 'Mayur Vihar (East Delhi) RTO', DL08: 'Wazirpur (North West) RTO', DL09: 'Dwarka (South West) RTO',
+  DL10: 'Raja Garden (West) RTO', DL11: 'Rohini RTO', DL12: 'Vasant Vihar RTO', DL13: 'Surajmal Vihar RTO',
+  // Maharashtra
+  MH01: 'Mumbai Central (Tardeo) RTO', MH02: 'Mumbai West (Andheri) RTO', MH03: 'Mumbai East (Wadala) RTO',
+  MH04: 'Thane RTO', MH05: 'Kalyan RTO', MH09: 'Kolhapur RTO', MH12: 'Pune RTO', MH14: 'Pimpri-Chinchwad RTO',
+  MH15: 'Nashik RTO', MH20: 'Chhatrapati Sambhajinagar RTO', MH31: 'Nagpur West RTO', MH43: 'Navi Mumbai (Vashi) RTO',
+  // Bihar, Rajasthan, MP, Gujarat, South & East
+  BR01: 'Patna RTO', BR02: 'Gaya RTO', BR06: 'Muzaffarpur RTO', BR11: 'Purnia RTO',
+  RJ01: 'Ajmer RTO', RJ14: 'Jaipur South RTO', RJ19: 'Jodhpur RTO', RJ20: 'Kota RTO', RJ27: 'Udaipur RTO',
+  MP04: 'Bhopal RTO', MP07: 'Gwalior RTO', MP09: 'Indore RTO', MP20: 'Jabalpur RTO',
+  GJ01: 'Ahmedabad RTO', GJ03: 'Rajkot RTO', GJ05: 'Surat RTO', GJ06: 'Vadodara RTO',
+  KA01: 'Koramangala (Bengaluru Central) RTO', KA02: 'Rajajinagar (Bengaluru West) RTO', KA03: 'Indiranagar (Bengaluru East) RTO',
+  KA05: 'Jayanagar (Bengaluru South) RTO', KA09: 'Mysuru West RTO',
+  TN01: 'Chennai Central (Ayanavaram) RTO', TN02: 'Chennai North West RTO', TN09: 'Chennai West RTO', TN37: 'Coimbatore South RTO',
+  WB01: 'Kolkata (Beltala) RTO', WB02: 'Kolkata North RTO', WB74: 'Siliguri RTO',
+  HR26: 'Gurugram RTO', HR51: 'Faridabad RTO', PB01: 'Chandigarh / Punjab State', PB10: 'Ludhiana RTO',
 };

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Menu, X, Sun, Moon, Map, Shield, Heart, MessageCircle, Home, PlayCircle,
   BrainCircuit, BookOpen, Bell, Cloud, Car, Landmark, Users, Download,
-  Check, Sparkles, Search, AlertTriangle, ChevronRight, Award, CheckCircle2,
+  Check, Sparkles, Search, AlertTriangle, ChevronRight, ChevronLeft, Award, CheckCircle2,
   Bookmark, Trash2
 } from 'lucide-react';
 import {
@@ -63,6 +63,8 @@ export default function App() {
 
   // Filters & Quiz State
   const [searchQuery, setSearchQuery] = useState('');
+  const [videoCat, setVideoCat] = useState('All');
+  const videoCatBarRef = useRef(null);
   const [symbolCat, setSymbolCat] = useState('All');
   const [selectedSymbol, setSelectedSymbol] = useState(null);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -176,10 +178,15 @@ export default function App() {
     { id: 'symbols', label: 'Yatayat Symbol', icon: Shield },
   ];
 
-  const filteredVideos = videos.filter((v) =>
-    v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    v.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const videoCategories = ['All', ...Array.from(new Set(videos.map((v) => v.category).filter(Boolean)))];
+
+  const filteredVideos = videos.filter((v) => {
+    const matchesCat = videoCat === 'All' || v.category === videoCat;
+    const matchesSearch =
+      v.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.category.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
 
   const filteredSymbols = INITIAL_SYMBOLS.filter((s) => symbolCat === 'All' || s.category === symbolCat);
 
@@ -440,9 +447,60 @@ export default function App() {
           {/* VIDEOS SECTION */}
           {activeTab === 'videos' && (
             <div className="space-y-4 animate-fade-in">
+              {/* Professional Horizontal Category Scroll Bar above Videos Library */}
+              <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1.5 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => videoCatBarRef.current?.scrollBy({ left: -180, behavior: 'smooth' })}
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                  aria-label="Scroll categories left"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div
+                  ref={videoCatBarRef}
+                  className="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth px-1"
+                >
+                  {videoCategories.map((cat) => {
+                    const count = cat === 'All' ? videos.length : videos.filter((v) => v.category === cat).length;
+                    const active = videoCat === cat;
+                    return (
+                      <button
+                        key={cat}
+                        onClick={() => setVideoCat(cat)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition flex items-center gap-1.5 shrink-0 ${
+                          active
+                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/25'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <span>{cat}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                            active ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => videoCatBarRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0"
+                  aria-label="Scroll categories right"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-xl font-black">Videos Library</h2>
+                  <h2 className="text-xl font-black">
+                    Videos Library {videoCat !== 'All' ? `• ${videoCat}` : ''}
+                  </h2>
                   <p className="text-xs text-slate-500">Tap any video to watch or save securely in Offline App Vault</p>
                 </div>
                 <div className="relative w-full sm:w-72">
