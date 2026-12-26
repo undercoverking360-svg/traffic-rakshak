@@ -67,13 +67,13 @@ jobs:
           ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk traffic-rakshak-debug.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk traffic-rakshak.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: traffic-rakshak-debug-apk
-          path: traffic-rakshak-debug.apk
+          name: traffic-rakshak-apk
+          path: traffic-rakshak.apk
           retention-days: 30
 
       - name: Publish Direct APK GitHub Release
@@ -81,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes || true
-          gh release create latest traffic-rakshak-debug.apk \
+          gh release create latest traffic-rakshak.apk \
             --title "Traffic Rakshak v${APP_VERSION_NAME}" \
             --notes "VERSION_CODE:${APP_VERSION_CODE}
           VERSION_NAME:${APP_VERSION_NAME}
