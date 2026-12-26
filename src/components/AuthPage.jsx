@@ -73,6 +73,12 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
             },
           });
           if (supaErr) throw supaErr;
+          if (data?.user && !data?.session) {
+            setError('Account created! Please verify your email link and then Sign In.');
+            setMode('login');
+            setLoading(false);
+            return;
+          }
           if (data?.session) {
             const res = await syncUserProfileToCloud(syncedProfile, customAvatarBlob);
             if (res?.profile) syncedProfile = res.profile;
@@ -310,17 +316,8 @@ export default function AuthPage({ onAuthSuccess, onSkip }) {
             disabled={loading}
             className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-xl shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]"
           >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Login to Traffic Rakshak' : 'Create Free Account'}
+            {loading ? 'Please wait...' : mode === 'login' ? 'Login to Traffic Rakshak' : 'Create Account'}
             <ArrowRight className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onSkip}
-            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-blue-100 flex items-center justify-center gap-1.5 transition"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            Explore Instantly as Guest
           </button>
         </form>
       </div>

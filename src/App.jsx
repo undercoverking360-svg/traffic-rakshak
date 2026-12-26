@@ -45,13 +45,17 @@ const loadLS = (key, fallback) => {
 export default function App() {
   const [dark, setDark] = useState(() => loadLS('tr_dark', true));
   const [showSplash, setShowSplash] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(() => loadLS('tr_auth', false));
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toast, setToast] = useState('');
 
   // Persisted App State (syncs instantly with Admin Panel)
-  const [profile, setProfile] = useState(() => loadLS('tr_profile', DEFAULT_USER_PROFILE));
+  const [profile, setProfile] = useState(() => {
+    const p = loadLS('tr_profile', DEFAULT_USER_PROFILE);
+    if (!p || typeof p !== 'object' || p.name === 'Ritik Sharma') return DEFAULT_USER_PROFILE;
+    return { ...DEFAULT_USER_PROFILE, ...p };
+  });
   const [videos, setVideos] = useState(() => loadLS('tr_videos', INITIAL_VIDEOS));
   const [pdfBooks, setPdfBooks] = useState(() => loadLS('tr_pdfs', INITIAL_PDF_BOOKS));
   const [notices, setNotices] = useState(() => loadLS('tr_notices', INITIAL_NOTICES));
@@ -117,8 +121,12 @@ export default function App() {
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (active && data?.session?.user) {
+          setIsAuthenticated(true);
           const cloudProf = await fetchUserProfileFromCloud(data.session.user);
           if (active && cloudProf) setProfile(cloudProf);
+        } else if (active) {
+          setIsAuthenticated(false);
+          localStorage.removeItem('tr_auth');
         }
       }
       const [vids, pdfs, nots, maps, posts, chats] = await Promise.all([
@@ -271,9 +279,12 @@ export default function App() {
     notify(`Welcome, ${userData.name}!`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await supabase?.auth.signOut().catch(() => {});
     setIsAuthenticated(false);
-    localStorage.setItem('tr_auth', JSON.stringify(false));
+    setProfile(DEFAULT_USER_PROFILE);
+    localStorage.removeItem('tr_auth');
+    localStorage.removeItem('tr_profile');
     setDrawerOpen(false);
     setModal(null);
   };
@@ -283,15 +294,7 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    return (
-      <AuthPage
-        onAuthSuccess={handleAuthSuccess}
-        onSkip={() => {
-          setIsAuthenticated(true);
-          localStorage.setItem('tr_auth', JSON.stringify(true));
-        }}
-      />
-    );
+    return <AuthPage onAuthSuccess={handleAuthSuccess} />;
   }
 
   return (

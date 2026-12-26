@@ -5,13 +5,13 @@ export const ADMIN_DEMO_EMAIL = 'admin@traffic.in';
 export const ADMIN_DEMO_PASS = 'Admin@123';
 
 export const DEFAULT_USER_PROFILE = {
-  name: 'Ritik Sharma',
-  phone: '+91 9876543210',
-  email: 'ritik.rakshak@gmail.com',
+  name: 'CRWO Citizen',
+  phone: '',
+  email: '',
   state: 'Uttar Pradesh',
   district: 'Mirzapur',
-  city: 'Mirzapur City',
-  pincode: '231001',
+  city: '',
+  pincode: '',
   avatar: 'https://api.dicebear.com/9.x/avataaars/svg?seed=TrafficRakshak',
 };
 
